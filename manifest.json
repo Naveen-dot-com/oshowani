@@ -2,37 +2,35 @@
     "name": "OSHOWANI",
     "short_name": "OSHOWANI",
     "description": "Seek wisdom from OSHOWANI — the digital discourse of Bhagwan Shree Rajneesh.",
-    "start_url": "/oshowani/",
-    "scope": "/oshowani/",
+    "start_url": "./",
+    "scope": "./",
     "display": "standalone",
     "display_override": ["standalone", "minimal-ui"],
-    "orientation": "portrait",
-    /*"background_color": "#1a1025",*/
-    "background_color": "#ffffff",
-    "theme_color": "#c26c1d",
+    "background_color": "#0b0908",
+    "theme_color": "#eee6d8",
     "lang": "en",
     "categories": ["lifestyle", "education", "health"],
     "icons": [
         {
-            "src": "/oshowani/icons/icon-192.png",
+            "src": "./icons/icon-192.png",
             "sizes": "192x192",
             "type": "image/png",
             "purpose": "any"
         },
         {
-            "src": "/oshowani/icons/icon-192.png",
+            "src": "./icons/icon-192.png",
             "sizes": "192x192",
             "type": "image/png",
             "purpose": "maskable"
         },
         {
-            "src": "/oshowani/icons/icon-512.png",
+            "src": "./icons/icon-512.png",
             "sizes": "512x512",
             "type": "image/png",
             "purpose": "any"
         },
         {
-            "src": "/oshowani/icons/icon-512.png",
+            "src": "./icons/icon-512.png",
             "sizes": "512x512",
             "type": "image/png",
             "purpose": "maskable"
@@ -40,15 +38,15 @@
     ],
     "screenshots": [
         {
-            "src": "/oshowani/assets/screenshot-mobile.png",
-            "sizes": "390x844",
+            "src": "./assets/screenshot-mobile.png",
+            "sizes": "473x1024",
             "type": "image/png",
             "form_factor": "narrow",
             "label": "OSHOWANI Chat Screen"
         },
         {
-            "src": "/oshowani/assets/screenshot-desktop.png",
-            "sizes": "1280x800",
+            "src": "./assets/screenshot-desktop.png",
+            "sizes": "1024x640",
             "type": "image/png",
             "form_factor": "wide",
             "label": "OSHOWANI on Desktop"
@@ -59,8 +57,8 @@
             "name": "New Discourse",
             "short_name": "New Chat",
             "description": "Start a new discourse with Oshowani",
-            "url": "/oshowani/",
-            "icons": [{ "src": "/oshowani/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+            "url": "./",
+            "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
         }
     ]
 }

@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════
-   OSHOWANI — SPLASH SCREEN v3.0
+   OSHOWANI — SPLASH SCREEN
    File: splash.css
    ═══════════════════════════════════════════════════════════ */
 
@@ -7,18 +7,18 @@
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: radial-gradient(circle at 50% 42%, rgba(18, 16, 26, 0.96) 0%, rgba(9, 10, 18, 0.985) 42%, #05070d 100%);
+  background: radial-gradient(circle at 50% 42%, rgba(26, 17, 10, 0.98) 0%, rgba(13, 9, 6, 0.99) 46%, #070504 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
   overflow: hidden;
   opacity: 1;
-  transition: opacity 0.88s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 0.55s cubic-bezier(0.4, 0, 0.2, 1);
   will-change: opacity;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  pointer-events: all;
+  cursor: pointer;
   padding-top: env(safe-area-inset-top, 0px);
 }
 
@@ -41,18 +41,17 @@
   z-index: 1;
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-weight: 300;
-  font-size: clamp(50px, 13.5vw, 76px);
-  color: #ffffff;
+  font-size: clamp(48px, 13vw, 74px);
+  color: #fff8ec;
   letter-spacing: 0.07em;
   text-align: center;
   line-height: 1;
-  margin: 0;
-  margin-top: clamp(48px, 12vh, 80px);
+  margin: clamp(48px, 12vh, 80px) 0 0;
   padding: 0 24px;
   opacity: 0;
-  transform: translateY(-16px);
-  animation: splashTitleIn 0.82s cubic-bezier(0.16, 1, 0.3, 1) 0.28s forwards;
-  text-shadow: 0 0 18px rgba(255,255,255,0.06);
+  transform: translateY(-14px);
+  animation: splashTitleIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.15s forwards;
+  text-shadow: 0 0 22px rgba(234, 171, 70, 0.18);
 }
 
 .splash-tagline {
@@ -62,14 +61,13 @@
   font-style: italic;
   font-weight: 400;
   font-size: clamp(14px, 3.8vw, 18px);
-  color: rgba(255, 255, 255, 0.76);
+  color: rgba(255, 245, 225, 0.78);
   letter-spacing: 0.04em;
   text-align: center;
-  margin: 0;
-  margin-top: 11px;
+  margin: 10px 0 0;
   padding: 0 24px;
   opacity: 0;
-  animation: splashFadeIn 0.72s ease 0.88s forwards;
+  animation: splashFadeIn 0.6s ease 0.45s forwards;
 }
 
 #splash-canvas {
@@ -77,10 +75,23 @@
   position: relative;
   z-index: 1;
   flex-shrink: 0;
-  margin-top: clamp(10px, 3vh, 26px);
+  margin-top: clamp(10px, 3vh, 24px);
   opacity: 0;
-  animation: splashFadeIn 0.52s ease 0.62s forwards;
-  image-rendering: crisp-edges;
+  animation: splashFadeIn 0.45s ease 0.3s forwards;
+}
+
+.splash-skip-hint {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  margin-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 232, 195, 0.45);
+  opacity: 0;
+  animation: splashFadeIn 0.5s ease 0.75s forwards;
 }
 
 @keyframes splashTitleIn {
@@ -94,7 +105,8 @@
 @media (prefers-reduced-motion: reduce) {
   .splash-title,
   .splash-tagline,
-  #splash-canvas {
+  #splash-canvas,
+  .splash-skip-hint {
     animation: none;
     opacity: 1;
     transform: none;
