@@ -722,13 +722,248 @@
         });
     }
 
-    // ===================== Dandelion Seeds =====================
+    // ===================== Dandelion Seeds (Photorealistic Sprites) =====================
 
     let dandelionCanvas = null;
     let dandelionCtx = null;
     let dandelionList = [];
     let dandelionRaf = 0;
+    let dandelionSprites = { light: [], dark: [] };
     const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    function createDandelionSprite({ isDark, blurPx, tiltAngle, openness }) {
+        const size = 220;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const c = canvas.getContext('2d');
+
+        const cx = size * 0.5;
+        const hubY = size * 0.44;
+        const acheneTopY = size * 0.72;
+        const acheneBotY = size * 0.84;
+        const pappusRadius = size * 0.29 * openness;
+
+        c.save();
+        if (blurPx > 0 && 'filter' in c) {
+            c.filter = `blur(${blurPx}px)`;
+        }
+
+        // 1. Soft sunlit halo inside the gossamer dome
+        const halo = c.createRadialGradient(cx - 4, hubY - pappusRadius * 0.35, 2, cx, hubY - pappusRadius * 0.25, pappusRadius * 1.15);
+        if (isDark) {
+            halo.addColorStop(0, 'rgba(255, 240, 200, 0.22)');
+            halo.addColorStop(0.5, 'rgba(255, 218, 155, 0.08)');
+            halo.addColorStop(1, 'rgba(255, 210, 140, 0)');
+        } else {
+            halo.addColorStop(0, 'rgba(255, 252, 245, 0.42)');
+            halo.addColorStop(0.55, 'rgba(255, 246, 230, 0.16)');
+            halo.addColorStop(1, 'rgba(255, 246, 230, 0)');
+        }
+        c.fillStyle = halo;
+        c.beginPath();
+        c.arc(cx, hubY - pappusRadius * 0.25, pappusRadius * 1.15, 0, Math.PI * 2);
+        c.fill();
+
+        // 2. Build 3D Fibonacci-distributed pappus bristles (78 silky strands)
+        const numStrands = 78;
+        const golden = Math.PI * (3 - Math.sqrt(5));
+        const strands = [];
+        const cosTilt = Math.cos(tiltAngle);
+        const sinTilt = Math.sin(tiltAngle);
+
+        for (let i = 0; i < numStrands; i++) {
+            const frac = (i + 0.5) / numStrands;
+            // Cup distribution from upright center (~12deg) to flaring outer crown (~86deg)
+            const polar = 0.20 + Math.sqrt(frac) * 1.28;
+            const azimuth = golden * i + (i % 3) * 0.07;
+
+            const lenJitter = 0.88 + ((i * 37) % 19) / 19 * 0.22;
+            const r = pappusRadius * lenJitter;
+
+            const sx = Math.sin(polar) * Math.cos(azimuth);
+            const sy = -Math.cos(polar); // upward parachute dome
+            const sz = Math.sin(polar) * Math.sin(azimuth);
+
+            // Tilt slightly in 3D around X axis for natural camera perspective
+            const ry = sy * cosTilt - sz * sinTilt;
+            const rz = sy * sinTilt + sz * cosTilt;
+
+            strands.push({
+                x: sx * r,
+                y: ry * r,
+                z: rz,
+                curveAmp: (Math.sin(i * 2.1) * 0.14 + 0.08) * r,
+                seed: i
+            });
+        }
+
+        // Back-to-front painter sort for true 3D depth
+        strands.sort((a, b) => a.z - b.z);
+
+        // 3. Draw gossamer strands with tapered gradient & micro-barbules
+        c.lineCap = 'round';
+        for (let i = 0; i < strands.length; i++) {
+            const st = strands[i];
+            const depth = (st.z + 1) * 0.5; // 0 = far back, 1 = front
+            const endX = cx + st.x;
+            const endY = hubY + st.y;
+            const ctrlX = cx + st.x * 0.44;
+            const ctrlY = hubY + st.y * 0.62 - Math.abs(st.curveAmp) * 0.28;
+
+            // Delicate warm shadow pass in light mode so white silk pops off parchment
+            if (!isDark) {
+                c.beginPath();
+                c.moveTo(cx, hubY);
+                c.quadraticCurveTo(ctrlX + 0.6, ctrlY + 0.8, endX + 0.6, endY + 0.8);
+                c.strokeStyle = `rgba(92, 66, 38, ${(0.08 + depth * 0.14).toFixed(3)})`;
+                c.lineWidth = 0.55 + depth * 0.35;
+                c.stroke();
+            }
+
+            // Silky strand gradient: luminous ivory hub -> translucent tip (zero tip blobs)
+            const grad = c.createLinearGradient(cx, hubY, endX, endY);
+            if (isDark) {
+                const a0 = (0.38 + depth * 0.52).toFixed(3);
+                const a1 = (0.20 + depth * 0.35).toFixed(3);
+                grad.addColorStop(0, `rgba(255, 246, 224, ${a0})`);
+                grad.addColorStop(0.55, `rgba(255, 250, 240, ${a1})`);
+                grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            } else {
+                const a0 = (0.55 + depth * 0.40).toFixed(3);
+                const a1 = (0.35 + depth * 0.42).toFixed(3);
+                grad.addColorStop(0, `rgba(255, 253, 248, ${a0})`);
+                grad.addColorStop(0.52, `rgba(250, 244, 232, ${a1})`);
+                grad.addColorStop(0.85, `rgba(180, 148, 108, ${(0.12 + depth * 0.16).toFixed(3)})`);
+                grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            }
+
+            c.beginPath();
+            c.moveTo(cx, hubY);
+            c.quadraticCurveTo(ctrlX, ctrlY, endX, endY);
+            c.strokeStyle = grad;
+            c.lineWidth = 0.45 + depth * 0.42;
+            c.stroke();
+
+            // Subtle feathered micro-barbules on foreground strands
+            if (depth > 0.52 && st.seed % 2 === 0) {
+                const steps = 4;
+                for (let k = 1; k <= steps; k++) {
+                    const t = 0.28 + (k / steps) * 0.56;
+                    const omt = 1 - t;
+                    const bx = omt * omt * cx + 2 * omt * t * ctrlX + t * t * endX;
+                    const by = omt * omt * hubY + 2 * omt * t * ctrlY + t * t * endY;
+                    const ang = Math.atan2(endY - hubY, endX - cx);
+                    const bLen = (3.2 - k * 0.45);
+                    for (const side of [-1, 1]) {
+                        const bAng = ang + side * 0.65;
+                        c.beginPath();
+                        c.moveTo(bx, by);
+                        c.lineTo(bx + Math.cos(bAng) * bLen, by + Math.sin(bAng) * bLen);
+                        c.strokeStyle = isDark
+                            ? `rgba(255, 248, 230, ${(0.14 * depth).toFixed(3)})`
+                            : `rgba(255, 252, 246, ${(0.28 * depth).toFixed(3)})`;
+                        c.lineWidth = 0.35;
+                        c.stroke();
+                    }
+                }
+            }
+        }
+
+        // 4. Slender beak (rostrum) connecting achene to pappus hub
+        const beakGrad = c.createLinearGradient(cx, hubY, cx, acheneTopY);
+        if (isDark) {
+            beakGrad.addColorStop(0, 'rgba(255, 240, 208, 0.88)');
+            beakGrad.addColorStop(0.5, 'rgba(218, 178, 126, 0.78)');
+            beakGrad.addColorStop(1, 'rgba(176, 128, 76, 0.90)');
+        } else {
+            beakGrad.addColorStop(0, 'rgba(166, 134, 96, 0.85)');
+            beakGrad.addColorStop(0.5, 'rgba(132, 98, 60, 0.82)');
+            beakGrad.addColorStop(1, 'rgba(104, 70, 36, 0.95)');
+        }
+        c.beginPath();
+        c.moveTo(cx - 0.65, hubY);
+        c.lineTo(cx + 0.65, hubY);
+        c.lineTo(cx + 1.0, acheneTopY);
+        c.lineTo(cx - 1.0, acheneTopY);
+        c.closePath();
+        c.fillStyle = beakGrad;
+        c.fill();
+
+        // Specular highlight hairline along the lit side of the beak
+        c.beginPath();
+        c.moveTo(cx - 0.4, hubY + 2);
+        c.lineTo(cx - 0.6, acheneTopY - 2);
+        c.strokeStyle = isDark ? 'rgba(255, 248, 230, 0.38)' : 'rgba(255, 246, 228, 0.48)';
+        c.lineWidth = 0.5;
+        c.stroke();
+
+        // 5. Silky pappus collar / crown hub
+        const hubGrad = c.createRadialGradient(cx - 0.6, hubY - 0.5, 0.4, cx, hubY, 4.4);
+        hubGrad.addColorStop(0, '#fffdf7');
+        hubGrad.addColorStop(0.55, isDark ? 'rgba(248, 228, 192, 0.92)' : 'rgba(240, 226, 200, 0.95)');
+        hubGrad.addColorStop(1, 'rgba(180, 144, 100, 0)');
+        c.fillStyle = hubGrad;
+        c.beginPath();
+        c.arc(cx, hubY, 4.4, 0, Math.PI * 2);
+        c.fill();
+
+        // 6. Botanical ribbed achene (tapered teardrop seed hull)
+        const acheneH = acheneBotY - acheneTopY;
+        const acheneW = 4.4;
+        const acheneGrad = c.createLinearGradient(cx - acheneW, acheneTopY, cx + acheneW, acheneTopY);
+        if (isDark) {
+            acheneGrad.addColorStop(0, '#d8aa6e');
+            acheneGrad.addColorStop(0.38, '#a8743c');
+            acheneGrad.addColorStop(1, '#583718');
+        } else {
+            acheneGrad.addColorStop(0, '#b98349');
+            acheneGrad.addColorStop(0.35, '#865627');
+            acheneGrad.addColorStop(1, '#43270d');
+        }
+
+        c.beginPath();
+        c.moveTo(cx, acheneTopY - 1.5);
+        c.bezierCurveTo(
+            cx + acheneW * 1.15, acheneTopY + acheneH * 0.25,
+            cx + acheneW * 0.9, acheneBotY - acheneH * 0.15,
+            cx, acheneBotY
+        );
+        c.bezierCurveTo(
+            cx - acheneW * 0.9, acheneBotY - acheneH * 0.15,
+            cx - acheneW * 1.15, acheneTopY + acheneH * 0.25,
+            cx, acheneTopY - 1.5
+        );
+        c.closePath();
+        c.fillStyle = acheneGrad;
+        c.fill();
+
+        // Subtle longitudinal seed ribs & tiny shoulder spicules
+        c.strokeStyle = isDark ? 'rgba(255, 228, 180, 0.28)' : 'rgba(255, 232, 198, 0.26)';
+        c.lineWidth = 0.55;
+        for (const offset of [-1.4, 0.2]) {
+            c.beginPath();
+            c.moveTo(cx + offset * 0.5, acheneTopY + 3);
+            c.quadraticCurveTo(cx + offset * 1.4, acheneTopY + acheneH * 0.5, cx + offset * 0.4, acheneBotY - 3);
+            c.stroke();
+        }
+
+        c.restore();
+        return canvas;
+    }
+
+    function buildDandelionSprites() {
+        const variants = [
+            { blurPx: 0, tiltAngle: 0.30, openness: 1.00 },
+            { blurPx: 0, tiltAngle: 0.42, openness: 0.92 },
+            { blurPx: 0.6, tiltAngle: 0.24, openness: 1.04 },
+            { blurPx: 1.4, tiltAngle: 0.36, openness: 0.95 }
+        ];
+        dandelionSprites = {
+            light: variants.map((v) => createDandelionSprite({ ...v, isDark: false })),
+            dark: variants.map((v) => createDandelionSprite({ ...v, isDark: true }))
+        };
+    }
 
     class DandelionSeed {
         constructor(w, h, initial) {
@@ -737,81 +972,57 @@
             this.reset(initial);
         }
         reset(initial) {
+            // Assign depth tier: 0-1 sharp foreground, 2 mid-ground, 3 soft bokeh background
+            const tierRoll = Math.random();
+            this.variant = tierRoll < 0.35 ? 0 : tierRoll < 0.65 ? 1 : tierRoll < 0.85 ? 2 : 3;
+            const depthScale = this.variant <= 1 ? 0.52 + Math.random() * 0.34
+                : this.variant === 2 ? 0.40 + Math.random() * 0.22
+                : 0.32 + Math.random() * 0.22;
+
             this.x = Math.random() * this.w;
-            this.y = initial ? Math.random() * this.h : -60;
-            this.scale = 0.55 + Math.random() * 0.7;
-            this.fallSpeed = 0.18 + Math.random() * 0.25;
-            this.angle = (Math.random() - 0.5) * 0.4;
-            this.rotSpeed = (Math.random() - 0.5) * 0.004;
-            this.swayAmp = 1.0 + Math.random() * 1.5;
-            this.swaySpeed = 0.004 + Math.random() * 0.008;
+            this.y = initial ? Math.random() * this.h : -110;
+            this.scale = depthScale;
+            this.fallSpeed = 0.20 + depthScale * 0.34 + Math.random() * 0.14;
+            this.angle = (Math.random() - 0.5) * 0.36;
+            this.rotPhase = Math.random() * Math.PI * 2;
+            this.swayAmp = 0.7 + Math.random() * 1.2;
+            this.swaySpeed = 0.008 + Math.random() * 0.009;
             this.swayPhase = Math.random() * Math.PI * 2;
-            this.opacity = 0.55 + Math.random() * 0.38;
-            this.drift = (Math.random() - 0.5) * 0.15;
+            this.spinPhase = Math.random() * Math.PI * 2;
+            this.spinSpeed = 0.007 + Math.random() * 0.008;
+            this.drift = (Math.random() - 0.5) * 0.18;
+            this.opacity = this.variant === 3
+                ? 0.45 + Math.random() * 0.25
+                : 0.68 + Math.random() * 0.28;
             this.t = Math.random() * 1000;
-            this.numFilaments = 18 + Math.floor(Math.random() * 8);
-            this.filamentLen = 13 + Math.random() * 7;
         }
         update() {
             this.t++;
-            this.y += this.fallSpeed;
-            this.x += Math.sin(this.t * this.swaySpeed + this.swayPhase) * this.swayAmp * 0.07 + this.drift;
-            this.angle += this.rotSpeed + Math.sin(this.t * this.swaySpeed) * 0.4 * 0.0008;
-            if (this.y > this.h + 80) this.reset(false);
+            const breeze = Math.sin(this.t * this.swaySpeed + this.swayPhase);
+            const gust = Math.cos(this.t * 0.0035 + this.rotPhase) * 0.14;
+            this.y += this.fallSpeed + Math.sin(this.t * 0.014 + this.swayPhase) * 0.05;
+            this.x += breeze * this.swayAmp * 0.22 + this.drift + gust;
+            this.angle = breeze * 0.26 + Math.sin(this.t * 0.005 + this.rotPhase) * 0.14;
+            if (this.y > this.h + 120) this.reset(false);
+            if (this.x < -120) this.x = this.w + 100;
+            if (this.x > this.w + 120) this.x = -100;
         }
         draw(ctx, isDark) {
+            const bank = isDark ? dandelionSprites.dark : dandelionSprites.light;
+            const sprite = bank[this.variant];
+            if (!sprite) return;
+
+            // Subtle 3D yaw foreshortening as seed rotates gently in the breeze
+            const yawScale = 0.88 + 0.12 * Math.cos(this.t * this.spinSpeed + this.spinPhase);
+            const drawW = sprite.width * this.scale * yawScale;
+            const drawH = sprite.height * this.scale;
+
             ctx.save();
             ctx.translate(this.x, this.y);
             ctx.rotate(this.angle);
             ctx.globalAlpha = this.opacity;
-            this.drawSeed(ctx, isDark);
+            ctx.drawImage(sprite, -drawW * 0.5, -drawH * 0.52, drawW, drawH);
             ctx.restore();
-        }
-        drawSeed(ctx, isDark) {
-            const s = this.scale;
-            const primary = isDark ? 'rgba(255,255,255,0.95)' : 'rgba(60,45,30,0.90)';
-            const secondary = isDark ? 'rgba(220,220,220,0.70)' : 'rgba(80,60,35,0.65)';
-            const tip = isDark ? 'rgba(255,255,255,0.85)' : 'rgba(50,35,18,0.80)';
-            const stem = isDark ? 'rgba(210,210,210,0.80)' : 'rgba(70,50,25,0.75)';
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            const filLen = this.filamentLen * s;
-            const stemLen = 18 * s;
-            const seedR = 2.2 * s;
-            const n = this.numFilaments;
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.lineTo(0, stemLen);
-            ctx.strokeStyle = stem;
-            ctx.lineWidth = Math.max(0.6, 1.1 * s);
-            ctx.stroke();
-
-            ctx.beginPath();
-            ctx.ellipse(0, stemLen, seedR * 0.7, seedR * 1.4, 0, 0, Math.PI * 2);
-            ctx.fillStyle = primary;
-            ctx.fill();
-
-            for (let i = 0; i < n; i++) {
-                const spreadAngle = (i / n) * Math.PI * 2;
-                const tiltX = Math.sin(spreadAngle) * filLen;
-                const tiltY = -Math.abs(Math.cos(spreadAngle)) * filLen * 0.85 - filLen * 0.25;
-                ctx.beginPath();
-                ctx.moveTo(0, 0);
-                ctx.quadraticCurveTo(tiltX * 0.45, tiltY * 0.3, tiltX, tiltY);
-                ctx.strokeStyle = secondary;
-                ctx.lineWidth = Math.max(0.35, 0.55 * s);
-                ctx.stroke();
-
-                ctx.beginPath();
-                ctx.arc(tiltX, tiltY, Math.max(1.0, 1.6 * s), 0, Math.PI * 2);
-                ctx.fillStyle = tip;
-                ctx.fill();
-            }
-
-            ctx.beginPath();
-            ctx.arc(0, 0, Math.max(1.2, 2.2 * s), 0, Math.PI * 2);
-            ctx.fillStyle = primary;
-            ctx.fill();
         }
     }
 
@@ -860,6 +1071,7 @@
     }
 
     function initDandelions() {
+        buildDandelionSprites();
         dandelionCanvas = document.createElement('canvas');
         dandelionCanvas.id = 'dandelion-canvas';
         dandelionCanvas.setAttribute('aria-hidden', 'true');
@@ -867,7 +1079,7 @@
         dandelionCtx = dandelionCanvas.getContext('2d');
         resizeDandelionCanvas();
 
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; i < 18; i++) {
             dandelionList.push(new DandelionSeed(window.innerWidth, window.innerHeight, true));
         }
 
