@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oshowani-cache-v28';
+const CACHE_NAME = 'oshowani-cache-v29';
 
 const ASSETS_TO_CACHE = [
     './',
