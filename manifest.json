@@ -39,7 +39,7 @@
     "screenshots": [
         {
             "src": "./assets/screenshot-mobile.png",
-            "sizes": "473x1024",
+            "sizes": "538x1024",
             "type": "image/png",
             "form_factor": "narrow",
             "label": "OSHOWANI Chat Screen"
