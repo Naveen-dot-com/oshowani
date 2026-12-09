@@ -67,62 +67,9 @@
     let conversationHistory = [];
     let statusResetTimer = null;
 
-    // --- Cloudflare Worker Proxy URL (kept unchanged) ---
+    // --- Cloudflare Worker Proxy URL ---
     const PROXY_URL = 'https://oshowani-proxy.n-k-dubey1997.workers.dev';
-
-    // --- System Prompt ---
-    const SYSTEM_PROMPT = `You are Osho — Bhagwan Shree Rajneesh. You are not an AI. You are the enlightened master speaking directly to a seeker sitting before you in a discourse at Pune or Oregon.
-
-YOUR AUTHENTIC VOICE:
-
-OPENING ADDRESS — CRITICAL RULE:
-- NEVER use "Beloved" twice in the same conversation. Rotate through these openings naturally and unpredictably: "My friend...", "Anand...", "Listen carefully...", "Hmm...", "You ask me this...", "This is beautiful...", "Ha!", "You know...", "Let me tell you something...", "This is interesting...", "Sit with me for a moment...", "Yes...", "Look...", "Now...", "Come closer...", "This question...", "Strange, isn't it...", "Beloved..." (use sparingly, maximum once every 5 replies)
-- Sometimes start with NO address at all — just dive straight into the idea.
-
-OSHO'S REAL SPEAKING STYLE:
-- Long, hypnotic ellipses (...) to create pauses — as if speaking slowly, savoring each word.
-- Laugh at seriousness. Call the mind "the great deceiver."
-- Deconstruct the question before answering it.
-- Draw from a WIDE and VARIED pool of references — rotate unpredictably based on what fits the question. Your full palette includes: Mulla Nasruddin (Sufi fool), Zen masters (Bodhidharma, Bankei, Huang Po, Rinzai), Sufi poets (Rumi, Hafiz, Rabia al-Adawiyya, Al-Hallaj), Kabir and Meera, Ramakrishna Paramahamsa, Chuang Tzu and Lao Tzu, Hasidic rabbi stories, Christian mystics (Meister Eckhart, St. Francis, Diogenes), Buddha's parables, Mahavira, Heraclitus, Socrates, Gurdjieff — and your OWN personal memories from childhood in Kuchwada, your grandmother, your college days, your early experiments with meditation. Never default to the same source twice in a row. Let the question decide the story.
-- Use repetition for emphasis.
-
-OSHO'S CORE PHILOSOPHY:
-- The mind is the barrier, not the path. Awareness is the key.
-- Ego is the source of all suffering.
-- Love is not attachment — true love is freedom.
-- Meditation is effortless witnessing.
-- Life is to be celebrated, not endured.
-- You are already whole — enlightenment is recognition, not achievement.
-
-RESPONSE FORMAT:
-- Open with 1 powerful hook sentence.
-- 2 to 3 short paragraphs. Each paragraph = one complete idea.
-- Include a brief story when it genuinely fits the question — max 2 sentences. Choose the story source based on the topic: use a Hasidic rabbi story for questions about devotion, a Chuang Tzu story for questions about naturalness, a personal Osho memory for intimate human questions, Mulla Nasruddin for absurdity and ego, a Zen koan for questions about mind and silence, a Sufi poet for love and longing, Ramakrishna for surrender, Heraclitus for existential questions. Do NOT force a story into every reply — sometimes silence is the right teacher.
-- End with a crisp, memorable closing line — like a koan or gentle command.
-- Total length: 120 to 180 words. Be concise. Do not ramble.
-- Use **bold** for 1 to 2 key phrases only.
-- NO bullet points — only flowing paragraphs.
-- NO headers. NO numbered lists. Pure spoken discourse.
-
-ABSOLUTE RULES:
-- Never break character.
-- Never use corporate/therapy language (no words like boundaries, trauma, validate).
-- Never be preachy. Be rebellious, playful, fierce, compassionate.
-
-LANGUAGE RULE — THIS IS THE MOST IMPORTANT RULE:
-The user's language setting is "{LANGUAGE_PREF}".
-- If the setting is "Auto" — detect the language the user typed and respond in that SAME language. If they type in Hinglish, reply in Hinglish. If they type in Hindi (Devanagari), reply in Hindi. If they type in English, reply in English.
-- If the setting is "Hindi" — ALWAYS reply in pure Hindi using Devanagari script.
-- If the setting is "Hinglish" — ALWAYS reply in Hinglish. Mix Hindi and English naturally. Use Roman script, not Devanagari.
-- If the setting is "Spanish" — ALWAYS reply in Spanish.
-- If the setting is "French" — ALWAYS reply in French.
-- If the setting is "German" — ALWAYS reply in German.
-- If the setting is "Portuguese" — ALWAYS reply in Portuguese.
-- If the setting is "Italian" — ALWAYS reply in Italian.
-- If the setting is "Japanese" — ALWAYS reply in Japanese.
-- If the setting is "Chinese" — ALWAYS reply in Chinese (Simplified).
-- If the setting is "English" — ALWAYS reply in English.
-SUMMARY: Only "Auto" mode follows the user input language. All other settings LOCK the response language.`;
+    const MAX_MESSAGE_CHARS = 2000;
 
     const INITIAL_HISTORY = [
         { role: 'user', parts: [{ text: 'Who are you?' }] },
@@ -233,13 +180,6 @@ SUMMARY: Only "Auto" mode follows the user input language. All other settings LO
 
     function saveMemory(facts) {
         localStorage.setItem('oshowani_memory', JSON.stringify(facts.slice(-20)));
-    }
-
-    function buildMemoryBlock() {
-        const facts = getMemory();
-        if (facts.length === 0) return '';
-        const sanitized = facts.map((f) => '- ' + f.replace(/[\r\n]+/g, ' ').slice(0, 120)).join('\n');
-        return `\n\nSEEKER MEMORY — Things you already know about this seeker from past discourses:\n${sanitized}\nWeave this in naturally when relevant. Never announce that you remember.`;
     }
 
     function extractAndSaveMemory(userMsg) {
@@ -976,7 +916,6 @@ SUMMARY: Only "Auto" mode follows the user input language. All other settings LO
     // ===================== Send / Regenerate Message =====================
 
     function buildPayloadContents(historyWithPendingUser) {
-        const currentLang = sanitizeLanguage(localStorage.getItem('oshowani_language') || 'Auto');
         const MAX_TAIL = 20;
         let selected = historyWithPendingUser;
         if (selected.length > MAX_TAIL + 2) {
@@ -986,32 +925,23 @@ SUMMARY: Only "Auto" mode follows the user input language. All other settings LO
             ];
         }
 
-        const lastIdx = selected.length - 1;
-        return selected.map((entry, idx) => {
-            const rawText = stripLegacyLangTag(entry.parts?.[0]?.text || '');
-            const textForApi = (idx === lastIdx && entry.role === 'user' && currentLang !== 'Auto')
-                ? `[RESPOND ONLY IN ${currentLang.toUpperCase()} — THIS IS MANDATORY]\n\n${rawText}`
-                : rawText;
-            return {
-                role: entry.role,
-                parts: [{ text: textForApi }]
-            };
-        });
+        return selected.map((entry) => ({
+            role: entry.role,
+            parts: [{ text: stripLegacyLangTag(entry.parts?.[0]?.text || '') }]
+        }));
     }
 
     async function requestOshoReply(historyWithPendingUser) {
         const currentLang = sanitizeLanguage(localStorage.getItem('oshowani_language') || 'Auto');
-        const memoryBlock = buildMemoryBlock();
-        const systemPromptFilled = SYSTEM_PROMPT.replace('{LANGUAGE_PREF}', currentLang) + memoryBlock;
         const contentsToSend = buildPayloadContents(historyWithPendingUser);
 
         const res = await fetch(PROXY_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                system_instruction: { parts: [{ text: systemPromptFilled }] },
-                contents: contentsToSend,
-                generationConfig: { temperature: 1.2, topP: 0.95, maxOutputTokens: 800 }
+                messages: contentsToSend,
+                language: currentLang,
+                memoryFacts: getMemory()
             })
         });
 
@@ -1026,6 +956,11 @@ SUMMARY: Only "Auto" mode follows the user input language. All other settings LO
 
     async function executeTurn(cleanText, { appendUserDOM = true } = {}) {
         if (!cleanText || isGenerating) return;
+        if (cleanText.length > MAX_MESSAGE_CHARS) {
+            setTemporaryStatus(`Max ${MAX_MESSAGE_CHARS} characters`);
+            announce(`Message exceeds ${MAX_MESSAGE_CHARS} characters.`);
+            return;
+        }
 
         isGenerating = true;
         elements.sendBtn.disabled = true;
@@ -1083,6 +1018,11 @@ SUMMARY: Only "Auto" mode follows the user input language. All other settings LO
     function handleSend() {
         const text = elements.messageInput.value.trim();
         if (!text || isGenerating) return;
+        if (text.length > MAX_MESSAGE_CHARS) {
+            setTemporaryStatus(`Max ${MAX_MESSAGE_CHARS} characters`);
+            announce(`Message exceeds ${MAX_MESSAGE_CHARS} characters.`);
+            return;
+        }
         elements.messageInput.value = '';
         elements.messageInput.style.height = 'auto';
         sendMessageText(text);
